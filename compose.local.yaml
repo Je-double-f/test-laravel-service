@@ -1,0 +1,12 @@
+services:
+  backend:
+    networks:
+      default: {}
+      rest:
+        aliases:
+          - monitor-api
+
+networks:
+  rest:
+    external: true
+    name: monitor-rest-v1

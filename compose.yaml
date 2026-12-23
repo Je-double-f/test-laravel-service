@@ -1,0 +1,70 @@
+name: monitor-api
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Run sh scripts/init.sh}
+      JWT_SECRET: ${JWT_SECRET:?Run sh scripts/init.sh}
+      BOT_API_KEY: ${BOT_API_KEY:?Run sh scripts/init.sh}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: monitor
+      DB_USERNAME: monitor
+      DB_PASSWORD: ${DB_PASSWORD:?Run sh scripts/init.sh}
+      DB_MASK_BINDINGS: "true"
+      CACHE_STORE: redis
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/init.sh}
+      SESSION_DRIVER: array
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/v1/health') === false ? 1 : 0);"]
+      interval: 5s
+      retries: 15
+      timeout: 4s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: monitor
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run sh scripts/init.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitor -d monitor"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run sh scripts/init.sh}
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
